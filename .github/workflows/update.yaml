@@ -1,1 +1,52 @@
+name: Sync Pinchflat version
 
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pinchflat-version-sync
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check release and update app version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CONFIG=pinchflat/config.yaml
+          IMAGE=ghcr.io/thebadfella/pinchflat-ngx
+          VERSION=$(gh api repos/TheBadFella/Pinchflat-NGX/releases/latest --jq '.tag_name')
+          CURRENT=$(sed -nE 's/^version: "([0-9.]+)"$/\1/p' "$CONFIG")
+          [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]+\.[0-9]+$ ]]
+          [[ "$CURRENT" =~ ^[0-9]{4}\.[0-9]+\.[0-9]+$ ]]
+
+          # Do not downgrade if an older release is marked latest upstream.
+          if [[ "$CURRENT" == "$VERSION" || "$(printf '%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]]; then
+            echo "No newer release: installed definition=$CURRENT, upstream=$VERSION"
+            exit 0
+          fi
+
+          # Only publish the version if both advertised architectures exist.
+          docker buildx imagetools inspect --raw "$IMAGE:$VERSION" | jq -e '
+            [.manifests[]? | select(.platform.os == "linux") | .platform.architecture]
+            | (index("amd64") != null and index("arm64") != null)
+          ' > /dev/null
+
+          sed -i "s/^version:.*/version: \"$VERSION\"/" "$CONFIG"
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$CONFIG"
+          git commit -m "Update Pinchflat to $VERSION"
+          git push
