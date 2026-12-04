@@ -1,45 +1,82 @@
 # Pinchflat-NGX for Home Assistant
 
-Inoffizieller HAOS-App-Wrapper für das [Originalprojekt Pinchflat-NGX](https://github.com/TheBadFella/Pinchflat-NGX). Verwendet direkt das veröffentlichte SQLite-Containerimage (amd64/arm64). Kein eigener Docker-Build, kein HACS und keine SSH-Update-Automation erforderlich.
+Run [Pinchflat-NGX](https://github.com/TheBadFella/Pinchflat-NGX), a self-hosted YouTube media downloader, directly on Home Assistant OS (HAOS).
 
-## Repository einrichten
+This unofficial Home Assistant app (formerly called an add-on) uses the upstream Pinchflat-NGX container image and integrates it with the Home Assistant Supervisor. No separate Docker host, HACS installation, or custom update scripts are required.
 
-1. Auf GitHub ein öffentliches Repository `ha-pinchflat-ngx` erstellen (Standardbranch `main`). Den Inhalt dieses Archivs einschließlich `.github/` in dessen Wurzel committen. Falls du einen anderen Repository-Namen oder Account verwendest, `url` und `maintainer` in `repository.yaml` anpassen.
-2. GitHub Actions aktivieren, falls deaktiviert. Der Workflow benötigt Schreibrechte für den Repository-Inhalt (`contents: write` ist bereits im Workflow gesetzt); die Branch-Regeln müssen dem Workflow direkte Commits erlauben.
-3. Unter **Actions → Sync Pinchflat version → Run workflow** den ersten Lauf manuell starten. Der Workflow prüft danach alle sechs Stunden auf neuere stabile Releases. Eine neue Versionsnummer wird nur übernommen, wenn das zugehörige Image für Linux amd64 und arm64 verfügbar ist. Es wird kein eigenes Image veröffentlicht. GitHub kann Zeitpläne öffentlicher Repositorys nach 60 Tagen ohne Repository-Aktivität deaktivieren; dann den Workflow wieder aktivieren.
-4. In HAOS: **Einstellungen → Apps → App-Store → ⋮ → Repositorys**. URL `https://github.com/SirShrimp/ha-pinchflat-ngx` eintragen (bei abweichendem Namen entsprechend ändern).
-5. Pinchflat-NGX aus diesem Repository installieren und starten. Bei vorhandener lokaler Installation zuerst die Migration unten beachten.
+## Features
 
-## Betrieb
+- Automatically download videos from YouTube channels and playlists.
+- Download audio-only versions for offline listening.
+- Generate podcast RSS feeds for apps such as Podcast Addict.
+- Configure download quality, file naming, SponsorBlock and retention policies through the Pinchflat web interface.
+- Manage installation, updates and app configuration backups through Home Assistant.
+- Use persistent storage for configuration and downloaded media.
+- Run on ARM64 (`aarch64`) and AMD64 (`amd64`) systems.
 
-- Weboberfläche: `http://homeassistant:8945` (Hostname ggf. anpassen).
-- Persistente App-Konfiguration im app-spezifischen Verzeichnis (`/app_configs/<App-ID>/`, im Container `/config`).
-- Medien: `/media/pinchflat/` (im Container `/downloads/pinchflat`).
-- RSS-Endpunkte sind aktiviert. Keine Router-Portfreigabe einrichten; die Weboberfläche ist standardmäßig ohne zusätzliche Authentifizierung erreichbar. Nur in einem vertrauenswürdigen LAN betreiben.
-- Updates erscheinen über den Supervisor unter **Einstellungen → Updates**. Automatische Installation ist optional und von der Versionsprüfung auf GitHub unabhängig.
-- Die iframe-Einbettung wird nicht konfiguriert; die vorherige Einstellung hat im vorhandenen Setup nicht funktioniert. Ingress ist ebenfalls nicht eingerichtet.
+## Installation
 
-## Migration von `local_pinchflat`
+Requires Home Assistant OS with a supported architecture and sufficient storage for your downloads.
 
-Die GitHub-App erhält eine andere App-ID; ihre öffentliche Konfiguration wird nicht automatisch aus der lokalen App übernommen. Medienpfad und Containerpfade bleiben identisch.
+1. Open **Settings → Apps → App store** in Home Assistant.
+2. Open the three-dot menu in the top-right corner and select **Repositories**.
+3. Add this repository:
 
-1. Bestehende Pinchflat-App stoppen und den Autostart/Watchdog deaktivieren. Ein Backup der App und der Medien erstellen; Medien sind nicht zwingend Bestandteil des App-Backups. Alte App noch nicht deinstallieren. SQLite-Datenbank nur bei gestoppter App kopieren.
-2. Neue App aus dem GitHub-Repository installieren, aber noch nicht starten. Im Terminal & SSH mit `ha apps list` und `ls -la /app_configs` die tatsächliche neue App-ID und die Verzeichnisse kontrollieren. Falls `/app_configs` nicht gemountet ist, auf die jeweiligen App-Konfigurationsfreigaben via Samba zurückgreifen oder den passenden Terminal-Zugriff einrichten.
-3. Den **gesamten Inhalt** von `/app_configs/local_pinchflat/` in das Konfigurationsverzeichnis der neuen App kopieren, inklusive versteckter Dateien wie `.secret_key_base`. Zielverzeichnis und Eigentümer/Berechtigungen prüfen. Beispiel im Terminal (Platzhalter durch echte App-ID ersetzen):
-
-   ```sh
-   cp -a /app_configs/local_pinchflat/. /app_configs/NEUE_APP_ID/
+   ```text
+   https://github.com/SirShrimp/ha-pinchflat-ngx
    ```
 
-   Keine Medien verschieben. Nicht gleichzeitig beide Apps starten (Portkonflikt und gemeinsamer Medienpfad).
-4. Neue App starten. Weboberfläche, Playlist, Einstellungen, vorhandene Dateien und RSS-Link prüfen. Falls sich der RSS-Link geändert hat, Podcast Addict anpassen. Bis die Migration verifiziert ist, alte App und deren Konfiguration behalten.
-5. Erst danach die alte lokale App entfernen und den bisherigen Template-Update-Helfer, die Pinchflat-Shell-Commands, das Update-Skript sowie den ausschließlich hierfür erzeugten SSH-Key entfernen. SSH-Port nur deaktivieren, falls er nicht anderweitig gebraucht wird. Die GitHub-Integration kann für andere Repositorys bestehen bleiben.
+4. Find **Pinchflat-NGX** in the app store and click **Install**.
+5. Start the app and click **Open web UI**.
 
-## Referenzen
+The web interface is available by default at `http://homeassistant.local:8945`. Replace the hostname with your Home Assistant IP address if necessary.
 
-- [HA-App-Konfiguration](https://contributors.home-assistant.io/apps/reference/configuration/)
-- [HA-App-Repository](https://contributors.home-assistant.io/apps/guides/repository/)
-- [Pinchflat-NGX Releases](https://github.com/TheBadFella/Pinchflat-NGX/releases)
-- [Pinchflat-NGX Umgebungsvariablen](https://github.com/TheBadFella/Pinchflat-NGX/wiki/Environment-Variables)
+## Example: turn a YouTube playlist into a podcast
 
-Stand: 2026-12-04. Ausgangsversion 2026.11.3. Die Definition basiert auf der bereits lokal funktionierenden Konfiguration; der GitHub-Workflow und die Migration wurden nicht auf einem echten HAOS-System ausgeführt.
+1. Create an unlisted YouTube playlist.
+2. In Pinchflat, create a media profile with **Audio Only** as the preferred resolution.
+3. Add the playlist URL as a source and assign your media profile to it.
+4. Copy the RSS feed URL from the source once the first download is available.
+5. Add the feed to Podcast Addict or another podcast client that supports custom RSS feeds.
+
+New videos added to the playlist will be picked up during subsequent indexing runs and made available through the same RSS feed. All configuration is handled through the Pinchflat web interface.
+
+Only download content that you have permission to download.
+
+## Storage and networking
+
+| Setting | Default |
+| --- | --- |
+| Web UI and RSS | TCP port `8945` |
+| App configuration and database | Persistent app configuration directory, mounted at `/config` |
+| Downloaded media | `/media/pinchflat/` on Home Assistant |
+| Container media path | `/downloads/pinchflat/` |
+| Time zone | `Europe/Berlin` |
+
+Downloaded media can be accessed through Home Assistant's media share, for example using the Samba Share app. Configuration and media persist across app updates. Back up downloaded media separately if needed; it is not necessarily included in an app backup.
+
+The web interface and RSS endpoints are intended for use on a trusted local network. Do not expose port 8945 directly to the internet. Home Assistant Ingress is not supported by this wrapper.
+
+## Updates
+
+Updates are delivered through the native Home Assistant update mechanism. A GitHub Actions workflow checks for new stable upstream releases every six hours and updates the app definition when the matching container image is available for both supported architectures. No custom container images are built.
+
+When a new version is available, install it through **Settings → Updates** in Home Assistant. Automatic installation can also be enabled through Home Assistant's update controls where available.
+
+## Support and contributions
+
+This is an independent community wrapper, not an official Pinchflat-NGX or Home Assistant project.
+
+- For app installation, storage mapping or Home Assistant-specific update issues, [open an issue in this repository](https://github.com/SirShrimp/ha-pinchflat-ngx/issues).
+- For download failures, YouTube compatibility or Pinchflat functionality, refer to the [upstream Pinchflat-NGX project](https://github.com/TheBadFella/Pinchflat-NGX).
+- For further configuration options, see the [upstream wiki](https://github.com/TheBadFella/Pinchflat-NGX/wiki).
+
+Contributions and pull requests are welcome.
+
+## Project status
+
+The app definition is based on a working local HAOS installation on a Raspberry Pi 4 (ARM64). The repository-based installation, automated release synchronization and AMD64 operation have not yet been tested on a live system.
+
+## Credits
+
+All credit for the downloader and web interface goes to the [Pinchflat-NGX contributors](https://github.com/TheBadFella/Pinchflat-NGX) and the original [Pinchflat project](https://github.com/kieraneglin/pinchflat). This repository only provides the Home Assistant app definition and automated upstream version synchronization.
